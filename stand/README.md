@@ -1,0 +1,8 @@
+# Memos в Docker Compose
+
+Конфигурация рассчитана на существующий проект Compose `stand` с PostgreSQL 18, томами `pgdata` и `backup-repo` и настроенной stanza `course`. Сохраните имя проекта, тома и пароль администратора при переносе. Для сборки образа СУБД выполните в этом каталоге `bash prepare-deps.sh`, затем `docker compose build db` после подготовки настроек.
+
+1. В закрытом файле `.env` сохраните PG_ADMIN_PASSWORD. Добавьте BLUE_REF для v1 и GREEN_REF для v2. Для каждой версии возьмите digest из [списка выпусков](../releases/approved.json). Формат ссылки — `ghcr.io/geronlmo/devops-memos@sha256:…`. Для закрытого пакета войдите в GHCR с правом чтения. На автономном стенде укажите локальное зеркало с тем же digest.
+2. В `container.env` перенесите параметры Memos. Используйте MEMOS_DRIVER=postgres и прежний MEMOS_DSN с адресом db:5432. Файлам настроек задайте режим 600. В `tls/` поместите app.crt для app.lab и app.key. Ключ CA храните отдельно.
+3. Проверьте конфигурацию командой `docker compose --profile upgrade config -q`. Запустите `docker compose up -d --wait db blue proxy`, проверьте HTTPS с доверенным ca.crt и прежнюю запись. Порты 80 и 443 публикует только Nginx.
+4. Запустите `docker compose up -d green`. Из proxy проверьте `http://green:5230/healthz`. Запишите PID рабочих процессов Nginx, замените blue на green в nginx/app.conf, выполните `docker compose exec proxy nginx -t`, затем `docker compose exec proxy nginx -s reload`. Дождитесь завершения прежних рабочих процессов и ответа с X-Course-Slot green. Остановите blue. Для отката поменяйте роли контейнеров. После каждого переключения сверьте по ID все записи, созданные с начала опыта.

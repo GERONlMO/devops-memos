@@ -29,3 +29,7 @@ dist/
 /stand/.env
 /stand/.app-password
 /stand/app.env
+
+/stand/deps/
+/stand/*.env
+/stand/tls/

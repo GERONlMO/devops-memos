@@ -4,7 +4,29 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?}
-    ports: ["127.0.0.1:5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql"]
+    volumes: [pgdata:/var/lib/postgresql]
+  blue:
+    image: ${BLUE_REF:?}
+    restart: unless-stopped
+    env_file: [container.env]
+    depends_on:
+      db:
+        condition: service_healthy
+  green:
+    image: ${GREEN_REF:?}
+    restart: unless-stopped
+    env_file: [container.env]
+    profiles: [upgrade]
+    depends_on:
+      db:
+        condition: service_healthy
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on: [blue]
+    ports: ["80:80","443:443"]
+    volumes:
+      - ./nginx:/etc/nginx/conf.d:ro
+      - ./tls:/etc/nginx/tls:ro
 volumes:
   pgdata: {}

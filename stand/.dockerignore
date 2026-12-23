@@ -1,0 +1,4 @@
+*
+!pgbackrest.conf
+!deps/
+!deps/*.deb

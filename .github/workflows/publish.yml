@@ -1,0 +1,51 @@
+name: Publish tested OCI releases
+on:
+  push:
+    branches: [course-release]
+    paths: ['releases/approved.json']
+permissions: {}
+jobs:
+  publish:
+    if: github.ref_protected
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download the tested archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for v in v1 v2; do
+            run=$(jq -er --arg v "$v" '.[$v].run' releases/approved.json)
+            sha=$(jq -er --arg v "$v" '.[$v].sha' releases/approved.json)
+            digest=$(jq -er --arg v "$v" '.[$v].digest' releases/approved.json)
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$sha" '.conclusion=="success" and .head_sha==$sha and .head_branch=="course-release"'
+            gh run download "$run" -n "memos-$sha" -D "$RUNNER_TEMP/$v"
+            (cd "$RUNNER_TEMP/$v" && sha256sum -c SHA256SUMS && grep -Fx "DIGEST=$digest" build.env && grep -Fx "VERSION=$v" build.env)
+          done
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push the tested manifests by commit and release
+        run: |
+          set -euo pipefail
+          command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for v in v1 v2; do
+            sha=$(jq -er --arg v "$v" '.[$v].sha' releases/approved.json)
+            digest=$(jq -er --arg v "$v" '.[$v].digest' releases/approved.json)
+            for tag in "$sha" "$v"; do
+              skopeo copy --preserve-digests "oci-archive:$RUNNER_TEMP/$v/image.tar" "docker://$image:$tag"
+              actual=$(skopeo inspect --raw "docker://$image:$tag" | sha256sum | cut -d' ' -f1)
+              test "sha256:$actual" = "$digest"
+              echo "$image:$tag $digest"
+            done
+          done

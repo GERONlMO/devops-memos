@@ -2,6 +2,7 @@ name: Course tests
 on:
   push:
     branches: [course-release]
+    paths-ignore: ["releases/**", ".github/workflows/publish.yml", "stand/**", ".gitignore", ".github/workflows/course-test.yml"]
 permissions:
   contents: read
 jobs:
