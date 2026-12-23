@@ -1,0 +1,56 @@
+---
+- name: Prepare the Compose host
+  hosts: stand
+  gather_facts: false
+  become: true
+  vars:
+    package_dir: /var/cache/course-docker
+  tasks:
+    - name: Install Docker from the verified Ubuntu package bundle
+      tags: [bootstrap]
+      block:
+        - name: Verify the exact set of Docker packages and install missing versions
+          ansible.builtin.shell: |
+            set -eu
+            sha256sum --strict -c - <<'SUMS'
+            {{ lookup('ansible.builtin.file', 'docker.sha256') }}
+            SUMS
+            set --
+            for file in {{ lookup('ansible.builtin.file', 'docker.sha256').split()[1::2] | map('quote') | join(' ') }}; do
+              pkg=$(dpkg-deb -f "$file" Package)
+              wanted=$(dpkg-deb -f "$file" Version)
+              current=$(dpkg-query -W -f='${Status} ${Version}' "$pkg" 2>/dev/null || true)
+              if [ "$current" != "install ok installed $wanted" ]; then
+                set -- "$@" "$file"
+              fi
+            done
+            if [ "$#" -gt 0 ]; then
+              dpkg -i "$@"
+              echo COURSE_INSTALLED
+            fi
+          args:
+            chdir: "{{ package_dir }}"
+          environment:
+            DEBIAN_FRONTEND: noninteractive
+          register: packages
+          changed_when: "'COURSE_INSTALLED' in packages.stdout_lines"
+
+        - name: Start Docker and enable it on boot
+          ansible.builtin.systemd_service:
+            name: docker
+            enabled: true
+            state: started
+
+        - name: Check the daemon and the Compose plugin
+          ansible.builtin.shell: |
+            set -eu
+            systemctl is-enabled docker
+            systemctl is-active docker
+            docker version
+            docker compose version
+          changed_when: false
+          register: docker_check
+
+        - name: Record Docker and Compose versions
+          ansible.builtin.debug:
+            var: docker_check.stdout_lines
