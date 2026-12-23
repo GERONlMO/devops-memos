@@ -1,0 +1,5 @@
+course-app (1.0-1) unstable; urgency=medium
+
+  * Package Memos 26.11.0 for systemd.
+
+ -- Ivan Novostroev <ivan@localhost.localdomain>  Mon, 07 Sep 2026 10:00:00 +0300
