@@ -9,10 +9,8 @@ coverage.out
 /.worktrees/
 
 # Not used by the image build
-/web/
 /docs/
 /.github/
-*.md
 /.gitignore
 /.dockerignore
 /.golangci.yaml
@@ -25,3 +23,33 @@ coverage.out
 /.vscode/
 /.claude/
 **/.DS_Store
+
+# Course deployment files and generated assets
+/packaging/
+/stand/
+/server/frontend/dist/
+**/node_modules/
+**/.pnpm-store/
+**/.env
+**/.env.*
+**/*.env
+**/*.key
+**/*.pem
+**/*.p12
+**/.ssh/
+**/.app-password
+**/secrets/
+**/*.dump
+**/*.backup
+**/*.sql.gz
+**/*.tar.gz
+**/*.db
+**/*.sqlite*
+/*.sql
+/data/
+/pgdata/
+/backups/
+/backup-repo/
+/restore-repo/
+/restore-data/
+/tls/
