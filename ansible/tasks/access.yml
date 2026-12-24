@@ -1,0 +1,35 @@
+- name: Add a non-administrative service account
+  ansible.builtin.user:
+    name: coursebot
+    create_home: true
+    shell: /bin/bash
+    password_lock: true
+
+- name: Authorize only the designated automation public key
+  ansible.builtin.shell: |
+    set -eu
+    dir=/home/coursebot/.ssh
+    install -d -m 700 -o coursebot -g coursebot "$dir"
+    tmp=$(mktemp)
+    trap 'rm -f "$tmp"' EXIT
+    printf '%s\n' {{ lookup('ansible.builtin.file', automation_pubkey) | quote }} >"$tmp"
+    ssh-keygen -lf "$tmp" >/dev/null
+    if ! cmp -s "$tmp" "$dir/authorized_keys"; then
+      install -m 600 -o coursebot -g coursebot "$tmp" "$dir/authorized_keys"
+      echo changed
+    fi
+  no_log: true
+  diff: false
+  register: key_status
+  changed_when: "'changed' in key_status.stdout"
+
+- name: Permit a read-only Docker service status check
+  ansible.builtin.copy:
+    content: "coursebot ALL=(root) NOPASSWD: /usr/bin/systemctl is-active docker\n"
+    dest: /etc/sudoers.d/coursebot
+    mode: '0440'
+    validate: /usr/sbin/visudo -cf %s
+
+- name: Confirm the combined sudo configuration
+  ansible.builtin.command: /usr/sbin/visudo -cf /etc/sudoers
+  changed_when: false

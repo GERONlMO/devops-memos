@@ -1,0 +1,41 @@
+- name: Require confirmed access before applying the SSH policy
+  ansible.builtin.assert:
+    that: second_session_verified | default(false) | bool
+
+- name: Check sudo, validate SSH and allow SSH before enabling the firewall
+  ansible.builtin.shell: |
+    set -eu
+    visudo -cf /etc/sudoers
+    sshd -t
+    ufw allow 22/tcp
+    ufw allow 80/tcp
+    ufw allow 443/tcp
+    if ! ufw status | grep -q '^Status: active'; then
+      ufw --force enable
+      echo enabled
+    fi
+    ufw status
+  register: firewall
+  changed_when: "'Rule added' in firewall.stdout or 'enabled' in firewall.stdout_lines"
+
+- name: Require public key authentication for non-root accounts
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-course.conf
+    mode: '0644'
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+    validate: /usr/sbin/sshd -t -f %s
+  register: policy
+
+- name: Verify the full SSH configuration before reload
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Reload SSH without closing established sessions
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  when: policy.changed

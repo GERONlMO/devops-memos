@@ -7,7 +7,7 @@
     package_dir: /var/cache/course-docker
   tasks:
     - name: Install Docker from the verified Ubuntu package bundle
-      tags: [bootstrap]
+      tags: [never, bootstrap]
       block:
         - name: Verify the exact set of Docker packages and install missing versions
           ansible.builtin.shell: |
@@ -54,3 +54,60 @@
         - name: Record Docker and Compose versions
           ansible.builtin.debug:
             var: docker_check.stdout_lines
+
+    - name: Configure the automation account
+      ansible.builtin.import_tasks: tasks/access.yml
+      tags: [never, access]
+
+    - name: Harden SSH after confirming the second session
+      ansible.builtin.import_tasks: tasks/harden.yml
+      tags: [never, harden]
+
+    - name: Install public Compose configuration and backup units
+      ansible.builtin.shell: |
+        set -eu
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        sync_file() {
+          cat >"$tmp"
+          if ! cmp -s "$tmp" "$1" || [ "$(stat -c %a "$1")" != "$2" ]; then
+            install -m "$2" "$tmp" "$1"
+            echo "updated $1"
+          fi
+        }
+        sync_file /usr/local/sbin/course-validate-nginx 755 <<'VALIDATE'
+        {{ lookup('ansible.builtin.file', 'files/validate-nginx') }}
+        VALIDATE
+        sync_file /home/ubuntu/stand/compose.yaml 644 <<'COMPOSE'
+        {{ lookup('ansible.builtin.file', playbook_dir ~ '/../stand/compose.yaml') }}
+        COMPOSE
+        sync_file /home/ubuntu/stand/compose.override.yaml 644 <<'OVERRIDE'
+        {{ lookup('ansible.builtin.file', playbook_dir ~ '/../stand/compose.override.yaml') }}
+        OVERRIDE
+        sync_file /etc/systemd/system/course-pgbackup.service 644 <<'SERVICE'
+        {{ lookup('ansible.builtin.file', 'files/course-pgbackup.service') }}
+        SERVICE
+        sync_file /etc/systemd/system/course-pgbackup.timer 644 <<'TIMER'
+        {{ lookup('ansible.builtin.file', 'files/course-pgbackup.timer') }}
+        TIMER
+        cd /home/ubuntu/stand
+        docker compose config -q
+      register: public_files
+      changed_when: "'updated ' in public_files.stdout"
+
+    - name: Keep the daily backup timer enabled
+      ansible.builtin.systemd_service:
+        name: course-pgbackup.timer
+        state: started
+        enabled: true
+        daemon_reload: "{{ public_files.changed }}"
+
+    - name: Configure HTTPS
+      ansible.builtin.import_tasks: tasks/proxy.yml
+      tags: [proxy]
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.command:
+        cmd: docker compose exec -T proxy nginx -s reload
+        chdir: /home/ubuntu/stand

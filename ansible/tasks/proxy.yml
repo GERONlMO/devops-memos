@@ -1,0 +1,9 @@
+- name: Validate the proposed configuration before replacing the active file
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /home/ubuntu/stand/nginx/app.conf
+    mode: '0644'
+    owner: ubuntu
+    group: ubuntu
+    validate: /usr/local/sbin/course-validate-nginx %s
+  notify: Reload nginx
