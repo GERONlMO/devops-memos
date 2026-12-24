@@ -30,6 +30,7 @@ health(){
 date -u +%FT%T.%3NZ
 history
 case "${ACTION:?}" in
+ verify-v2) expected=$V2;;
  upgrade)
   digest "$V1"
   helm upgrade app ./chart -n team --set-string "image=$V2" --wait --timeout 40m
@@ -52,6 +53,7 @@ assert h[-1]["status"]=="failed" and any(str(x["revision"])==sys.argv[1] and x["
  *) exit 2;;
 esac
 history
+kubectl -n team rollout status deploy/app --timeout=10m
 digest "$expected"
 health
 date -u +%FT%T.%3NZ
