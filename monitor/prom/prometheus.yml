@@ -20,8 +20,8 @@ scrape_configs:
   - job_name: cadvisor
     scheme: https
     metrics_path: /metrics/cadvisor
-    scrape_interval: 45s
-    scrape_timeout: 42s
+    scrape_interval: 90s
+    scrape_timeout: 85s
     tls_config: {ca_file: /run/kubelet-ca.crt}
     authorization: {credentials_file: /run/token}
     static_configs: [{targets: ['127.0.0.1:19250']}]
@@ -29,3 +29,7 @@ scrape_configs:
       - source_labels: [namespace, pod, __name__]
         regex: 'team;app-.+;container_(cpu_usage_seconds_total|memory_working_set_bytes)'
         action: keep
+  - job_name: pod-cgroup
+    scrape_interval: 15s
+    scrape_timeout: 14s
+    static_configs: [{targets: ['127.0.0.1:19109']}]
