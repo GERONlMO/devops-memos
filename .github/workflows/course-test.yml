@@ -6,7 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
+  check-secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Gitleaks 8.28.0 and scan HEAD history
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=gitleaks_8.28.0_linux_x64.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -fsSLo "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/$archive"
+          echo "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  $archive" | sha256sum -c -
+          tar -xzf "$archive" gitleaks
+          export PATH="$RUNNER_TEMP:$PATH"
+          cd "$GITHUB_WORKSPACE"
+          bash ci/check-secrets.sh
+
   test:
+    needs: check-secrets
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:

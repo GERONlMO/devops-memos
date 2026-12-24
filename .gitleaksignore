@@ -1,0 +1,6 @@
+# Upstream hash tests use six-character dummy suffixes. The UI curl example ends in literal dots.
+34333650572ee98cce20e60d2e092dcb307e0851:server/auth/token_test.go:generic-api-key:175
+34333650572ee98cce20e60d2e092dcb307e0851:server/auth/token_test.go:generic-api-key:182
+34333650572ee98cce20e60d2e092dcb307e0851:server/auth/token_test.go:generic-api-key:189
+34333650572ee98cce20e60d2e092dcb307e0851:server/auth/token_test.go:generic-api-key:190
+34333650572ee98cce20e60d2e092dcb307e0851:web/src/components/Settings/AccessTokenSection.tsx:curl-auth-header:23
