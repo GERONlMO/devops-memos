@@ -1,0 +1,79 @@
+name: course-monitor
+x-local: &local
+  image: registry:2
+  user: "1000:1000"
+  network_mode: host
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  tmpfs: ["/work:exec,size=760m", "/tmp:size=32m"]
+  environment: {GOMAXPROCS: '2', HOME: /tmp}
+  entrypoint: [sh, /start.sh]
+services:
+  blackbox:
+    <<: *local
+    extra_hosts: ['app.lab:127.0.0.1']
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./blackbox:/config:ro
+      - ${LAB}/packages/blackbox_exporter-0.29.1.linux-amd64.tar.gz:/dist:ro
+    command: [blackbox_exporter, --config.file=/config/config.yml, --web.listen-address=127.0.0.1:19115]
+  prometheus:
+    <<: *local
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./prom:/config:ro
+      - ${LAB}/token:/run/token:ro
+      - ${LAB}/kubelet-ca.crt:/run/kubelet-ca.crt:ro
+      - ${LAB}/packages/prometheus-3.16.0.linux-amd64.tar.gz:/dist:ro
+      - ${LAB}/prom:/data
+    command: [prometheus, --config.file=/config/prometheus.yml, --web.listen-address=127.0.0.1:19190, --storage.tsdb.path=/data, --storage.tsdb.retention.time=12h, --storage.tsdb.retention.size=100MB, --web.enable-lifecycle]
+  alertmanager:
+    <<: *local
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./am:/config:ro
+      - ${LAB}/packages/alertmanager-0.35.0.linux-amd64.tar.gz:/dist:ro
+      - ${LAB}/am:/data
+    command: [alertmanager, --config.file=/config/config.yml, --web.listen-address=127.0.0.1:19093, '--cluster.listen-address=', --storage.path=/data]
+  loki:
+    <<: *local
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./loki:/config:ro
+      - ${LAB}/packages/loki-linux-amd64.gz:/dist:ro
+      - ${LAB}/loki:/data
+    command: [loki, -config.file=/config/config.yml]
+  alloy:
+    image: ubuntu:24.04
+    <<: *local
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./alloy:/config:ro
+      - ${LAB}/packages/alloy-linux-amd64.gz:/dist:ro
+      - ${LAB}/alloy:/data
+      - ${LAB}/pods:/pods:ro
+    command: [alloy, run, --disable-reporting, --storage.path=/data, --server.http.listen-addr=127.0.0.1:12346, /config/config.alloy]
+  grafana:
+    image: ubuntu:24.04
+    <<: *local
+    volumes:
+      - ./start.sh:/start.sh:ro
+      - ./grafana:/provisioning:ro
+      - ${LAB}/packages/grafana.tar.gz:/dist:ro
+      - ${LAB}/grafana:/data
+      - ${LAB}/admin:/run/password:ro
+    environment:
+      GOMAXPROCS: '2'
+      HOME: /tmp
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: '13000'
+      GF_PATHS_DATA: /data
+      GF_PATHS_LOGS: /data/log
+      GF_PATHS_PLUGINS: /data/plugins
+      GF_PATHS_PROVISIONING: /provisioning
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    command: [grafana]

@@ -1,0 +1,5 @@
+.env
+prom/token*
+notifications.log
+state/
+packages/

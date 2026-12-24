@@ -1,0 +1,4 @@
+apiVersion: 1
+datasources:
+  - {name: Prometheus, uid: prom, type: prometheus, url: 'http://127.0.0.1:19190', access: proxy, isDefault: true, jsonData: {timeInterval: 5s}}
+  - {name: Loki, uid: loki, type: loki, url: 'http://127.0.0.1:13100', access: proxy}

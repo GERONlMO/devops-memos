@@ -72,7 +72,12 @@ spec:
             - --ping=true
             - --ping.entrypoint=health
             - --accesslog=true
+            - --entrypoints.metrics.address=:9100
+            - --metrics.prometheus=true
+            - --metrics.prometheus.entrypoint=metrics
+            - --metrics.prometheus.addserviceslabels=true
           ports:
+            - {name: metrics, containerPort: 9100}
             - {name: web, containerPort: 8080, hostPort: 80}
             - {name: websecure, containerPort: 8443, hostPort: 443}
           readinessProbe:
