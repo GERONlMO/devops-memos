@@ -1,0 +1,5 @@
+apiVersion: v2
+name: course-app
+description: Memos on the course Kubernetes node
+version: 0.1.0
+appVersion: "26.11.0"

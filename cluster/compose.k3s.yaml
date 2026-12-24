@@ -1,0 +1,4 @@
+services:
+  db:
+    ports:
+      - "${POD_GATEWAY:?}:5432:5432"
